@@ -1,6 +1,6 @@
 defmodule AutomataExercise do
   defmodule Automata do
-    defstruct initial_state: :q0, accepted_states: [:q3], transitions: %{:q0 => %{a: [:q0,:q1], b: [:q0]}, :q1 => %{a: [], b: [:q2]}, :q2 => %{a: [], b: [:q3]}, :q3 => %{a: [], b: []}}, states: [:q0, :q1, :q2, :q3]
+    defstruct initial_state: :q0, accepted_states: [:q3], transitions: %{:q0 => %{a: [:q0,:q1], b: [:q0], epsilon: []}, :q1 => %{a: [], b: [:q2], epsilon: [:q2]}, :q2 => %{a: [], b: [:q3], epsilon: [:q0]}, :q3 => %{a: [], b: [], epsilon: []}}, states: [:q0, :q1, :q2, :q3]
   end
   def convertAutomataToDot(automata) do
     string = """
@@ -19,7 +19,7 @@ defmodule AutomataExercise do
   #Example power set function usage:
   #input:[:q0, :q1,:q2]
   #output: [[], [:q2], [:q1], [:q1, :q2], [:q0], [:q0, :q2], [:q0, :q1], [:q0, :q1, :q2]]
-  def power_set([]), do: []
+  def power_set([]), do: [[]]
   def power_set([head|tail]) do
     rest = power_set(tail)
     rest ++ Enum.map(rest, fn x -> [head|x] end) ++ [[head]]
@@ -54,5 +54,28 @@ defmodule AutomataExercise do
     deterministicAutomata = %Automata{initial_state: deterministicInitialState, accepted_states: deterministicAcceptedStates, transitions: Map.new(deterministicTransitions), states: deterministicStates}
     convertAutomataToDot(deterministicAutomata)
     deterministicAutomata
+  end
+  #Input: Automata Struct, State or states to apply e-closure on
+  #Output: List of states reachable from the given state or states through epsilon transitions
+  def e_closure(automata,states)do
+    states =
+    if not is_list(states) do
+      [states]
+    else
+      states
+    end
+    Enum.reduce(states,MapSet.new(),fn state, accummulator ->  MapSet.union(accummulator,e_closure_mapset(automata,state))end)
+  end
+  def e_closure_mapset(automata,state,visited \\ MapSet.new()) do
+      if MapSet.member?(visited, state) do
+        visited
+      else
+        visited = MapSet.put(visited, state)
+        epsilon_states =
+        automata.transitions
+        |> Map.get(state, %{})
+        |> Map.get(:epsilon, [])
+        Enum.reduce(epsilon_states, visited, fn next_state, acc -> e_closure_mapset(automata, next_state, acc) end)
+      end
   end
 end
