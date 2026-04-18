@@ -78,4 +78,59 @@ defmodule AutomataExercise do
         Enum.reduce(epsilon_states, visited, fn next_state, acc -> e_closure_mapset(automata, next_state, acc) end)
       end
   end
+  def e_determinize(nfa) do
+    alphabet =
+      nfa.transitions
+      |> Map.values()
+      |> Enum.flat_map(&Map.keys/1)
+      |> Enum.reject(&(&1 == :epsilon))
+      |> Enum.uniq()
+
+    initial_set = nfa |> e_closure(nfa.initial_state) |> MapSet.to_list()
+
+    {dfa_states, dfa_transitions} = e_det_explore([initial_set], nfa, alphabet, MapSet.new([initial_set]), %{})
+
+    accepted =
+      Enum.filter(dfa_states, fn r ->
+        Enum.any?(r, &(&1 in nfa.accepted_states))
+      end)
+
+    %Automata{
+      initial_state: initial_set,
+      states: dfa_states,
+      accepted_states: accepted,
+      transitions: dfa_transitions
+  }
+  end
+
+  def e_det_explore([], _nfa, _alphabet, _visited, delta), do: {[], delta}
+  def e_det_explore([r | open], nfa, alphabet, visited, delta) do
+    {new_open, new_visited, new_delta} =
+      Enum.reduce(alphabet, {open, visited, delta}, fn a, {open_acc, vis_acc, delta_acc} ->
+        raw_targets =
+          r
+          |> Enum.flat_map(fn q ->
+            nfa.transitions
+            |> Map.get(q, %{})
+            |> Map.get(a, [])
+          end)
+
+        s = nfa |> e_closure(raw_targets) |> MapSet.to_list()
+
+        if s == [] do
+          {open_acc, vis_acc, delta_acc}
+        else
+          new_delta = put_in(delta_acc, [Access.key(r, %{}), a], s)
+
+          if MapSet.member?(vis_acc, s) do
+            {open_acc, vis_acc, new_delta}
+          else
+            {open_acc ++ [s], MapSet.put(vis_acc, s), new_delta}
+          end
+        end
+      end)
+
+    {rest_states, final_delta} = e_det_explore(new_open, nfa, alphabet, new_visited, new_delta)
+    {[r | rest_states], final_delta}
+  end
 end
